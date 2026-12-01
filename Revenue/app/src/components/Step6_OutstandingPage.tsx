@@ -186,7 +186,7 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
   const [currentPeriod, setCurrentPeriod] = useState<OutstandingPeriod>(initialPeriod);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [selectedColleges, setSelectedColleges] = useState<string[]>([]);
+  const [selectedColleges, setSelectedColleges] = useState<string[] | null>(null);
   const [collegeSearchTerm, setCollegeSearchTerm] = useState<string>("");
   const [isCollegeDropdownOpen, setIsCollegeDropdownOpen] = useState<boolean>(false);
   const [isLocalRefreshing, setIsLocalRefreshing] = useState<boolean>(false);
@@ -281,30 +281,35 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
   }, [collegeOptions, collegeSearchTerm]);
 
   const selectedCollegeKeys = useMemo(
-    () => new Set(selectedColleges.map((name) => name.toLowerCase().trim())),
+    () => new Set((selectedColleges ?? []).map((name) => name.toLowerCase().trim())),
     [selectedColleges]
   );
   const isAllCollegesSelected =
-    selectedColleges.length === 0 || selectedCollegeKeys.size >= collegeOptions.length;
+    selectedColleges === null ||
+    (collegeOptions.length > 0 && selectedCollegeKeys.size >= collegeOptions.length);
   const selectedCollegeLabel = isAllCollegesSelected
     ? "All Colleges"
-    : selectedColleges.length === 1
-    ? selectedColleges[0]
-    : `${selectedColleges.length} colleges selected`;
+    : selectedCollegeKeys.size === 0
+    ? "No Colleges Selected"
+    : selectedCollegeKeys.size === 1
+    ? selectedColleges?.[0] ?? "1 college selected"
+    : `${selectedCollegeKeys.size} colleges selected`;
 
   const toggleCollege = (name: string) => {
     const key = name.toLowerCase().trim();
     setSelectedColleges((current) => {
-      const currentKeys = new Set(current.map((selected) => selected.toLowerCase().trim()));
-      const allSelected = current.length === 0 || currentKeys.size >= collegeOptions.length;
+      const currentKeys = new Set((current ?? []).map((selected) => selected.toLowerCase().trim()));
+      const allSelected =
+        current === null ||
+        (collegeOptions.length > 0 && currentKeys.size >= collegeOptions.length);
       if (allSelected) {
         return collegeOptions
           .filter((college) => college.name.toLowerCase().trim() !== key)
           .map((college) => college.name);
       }
       return currentKeys.has(key)
-        ? current.filter((selected) => selected.toLowerCase().trim() !== key)
-        : [...current, name];
+        ? (current ?? []).filter((selected) => selected.toLowerCase().trim() !== key)
+        : [...(current ?? []), name];
     });
   };
 
@@ -826,7 +831,7 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
                 <button
                   type="button"
                   className="clear-college-filter-btn"
-                  onClick={() => setSelectedColleges([])}
+                  onClick={() => setSelectedColleges(null)}
                   title="Clear college filter"
                 >
                   <X size={14} />
@@ -1132,7 +1137,9 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
                   </th>
                 </tr>
               </thead>
-              <tbody key={`${statusFilter}|${currentPeriod.label}|${selectedColleges.join(",")}`}>
+              <tbody
+                key={`${statusFilter}|${currentPeriod.label}|${selectedColleges?.join(",") ?? "all"}`}
+              >
                 {filteredItems.map((item, idx) => {
                   const amount = getInvoiceAmount(item);
                   const showMouAmount =
