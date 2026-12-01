@@ -5122,6 +5122,35 @@ a {
   overflow-y: auto;
 }
 
+.outstanding-college-selection-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.outstanding-college-selection-actions span {
+  flex: 1;
+}
+
+.outstanding-college-selection-actions button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #0d9488;
+  font: inherit;
+  cursor: pointer;
+}
+
+.outstanding-college-selection-actions button:hover {
+  color: #0f766e;
+  text-decoration: underline;
+}
+
 .tcv-dropdown-option {
   display: flex;
   align-items: center;
@@ -5130,6 +5159,24 @@ a {
   cursor: pointer;
   transition: background 0.15s ease;
   border-bottom: 1px solid #f8fafc;
+}
+
+.outstanding-college-checkbox-option {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.outstanding-college-checkbox {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  accent-color: #0d9488;
+  cursor: pointer;
+}
+
+.outstanding-college-checkbox-option .option-name-row {
+  flex: 1;
+  justify-content: space-between;
 }
 
 .tcv-dropdown-option:last-child {

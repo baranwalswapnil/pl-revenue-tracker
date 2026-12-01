@@ -4,7 +4,6 @@ import {
   Calendar,
   Layers,
   Search,
-  Filter,
   Download,
   CheckCircle2,
   AlertCircle,
@@ -18,7 +17,6 @@ import {
   Eye,
   Edit3,
   RefreshCw,
-  Check,
 } from "lucide-react";
 import type { Project } from "../lib/models";
 import { formatINR } from "../lib/mockData";
@@ -188,7 +186,7 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
   const [currentPeriod, setCurrentPeriod] = useState<OutstandingPeriod>(initialPeriod);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [selectedCollege, setSelectedCollege] = useState<string>("all");
+  const [selectedColleges, setSelectedColleges] = useState<string[]>([]);
   const [collegeSearchTerm, setCollegeSearchTerm] = useState<string>("");
   const [isCollegeDropdownOpen, setIsCollegeDropdownOpen] = useState<boolean>(false);
   const [isLocalRefreshing, setIsLocalRefreshing] = useState<boolean>(false);
@@ -282,14 +280,43 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
     return collegeOptions.filter((c) => c.name.toLowerCase().includes(term));
   }, [collegeOptions, collegeSearchTerm]);
 
-  // Projects filtered by selected college
-  const filteredProjects = useMemo(() => {
-    if (selectedCollege === "all") return projects;
-    const target = selectedCollege.toLowerCase().trim();
-    return projects.filter((p) => (p.college_name || "").toLowerCase().trim() === target);
-  }, [projects, selectedCollege]);
+  const selectedCollegeKeys = useMemo(
+    () => new Set(selectedColleges.map((name) => name.toLowerCase().trim())),
+    [selectedColleges]
+  );
+  const isAllCollegesSelected =
+    selectedColleges.length === 0 || selectedCollegeKeys.size >= collegeOptions.length;
+  const selectedCollegeLabel = isAllCollegesSelected
+    ? "All Colleges"
+    : selectedColleges.length === 1
+    ? selectedColleges[0]
+    : `${selectedColleges.length} colleges selected`;
 
-  // Summary for current period + college
+  const toggleCollege = (name: string) => {
+    const key = name.toLowerCase().trim();
+    setSelectedColleges((current) => {
+      const currentKeys = new Set(current.map((selected) => selected.toLowerCase().trim()));
+      const allSelected = current.length === 0 || currentKeys.size >= collegeOptions.length;
+      if (allSelected) {
+        return collegeOptions
+          .filter((college) => college.name.toLowerCase().trim() !== key)
+          .map((college) => college.name);
+      }
+      return currentKeys.has(key)
+        ? current.filter((selected) => selected.toLowerCase().trim() !== key)
+        : [...current, name];
+    });
+  };
+
+  // Projects filtered by the selected colleges; no selection means all colleges.
+  const filteredProjects = useMemo(() => {
+    if (isAllCollegesSelected) return projects;
+    return projects.filter((p) =>
+      selectedCollegeKeys.has((p.college_name || "").toLowerCase().trim())
+    );
+  }, [projects, selectedCollegeKeys, isAllCollegesSelected]);
+
+  // Summary for the current period and selected colleges
   const summary = useMemo(() => {
     return calculatePeriodOutstanding(filteredProjects, currentPeriod);
   }, [filteredProjects, currentPeriod]);
@@ -611,14 +638,14 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
               <p className="hero-subtitle">
                 Track invoices raised, collected, and outstanding payments for{" "}
                 <strong>{currentPeriod.label}</strong>
-                {selectedCollege !== "all" && (
+                {!isAllCollegesSelected && (
                   <span className="hero-selected-college-tag">
                     {" • "}
                     <Building2
                       size={13}
                       style={{ display: "inline", verticalAlign: "-1px", marginRight: "3px" }}
                     />
-                    {selectedCollege}
+                    {selectedCollegeLabel}
                   </span>
                 )}
               </p>
@@ -704,23 +731,22 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
             <div className="switcher-group-label">
               <Building2 size={15} />
               <span>Filter by College:</span>
-              {selectedCollege !== "all" && <span className="active-filter-badge">Active</span>}
+              {!isAllCollegesSelected && <span className="active-filter-badge">Active</span>}
             </div>
 
             <div className="tcv-custom-select-wrap outstanding-college-select-wrap">
               <button
                 type="button"
                 className={`tcv-select-trigger-btn ${isCollegeDropdownOpen ? "active" : ""}`}
-                aria-haspopup="listbox"
                 aria-expanded={isCollegeDropdownOpen}
                 onClick={() =>
                   isCollegeDropdownOpen ? closeCollegeDropdown() : setIsCollegeDropdownOpen(true)
                 }
               >
                 <span className="tcv-trigger-text">
-                  {selectedCollege === "all"
+                  {isAllCollegesSelected
                     ? `All Colleges (${collegeOptions.length})`
-                    : selectedCollege}
+                    : selectedCollegeLabel}
                 </span>
                 <ChevronDown size={16} className="tcv-chevron-icon" />
               </button>
@@ -749,53 +775,41 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
                     )}
                   </div>
 
-                  <div className="tcv-dropdown-options-list" role="listbox">
-                    <div
-                      role="option"
-                      aria-selected={selectedCollege === "all"}
-                      tabIndex={0}
-                      className={`tcv-dropdown-option ${selectedCollege === "all" ? "selected" : ""}`}
-                      onClick={() => {
-                        setSelectedCollege("all");
-                        closeCollegeDropdown();
-                      }}
-                      onKeyDown={onKeyActivate(() => {
-                        setSelectedCollege("all");
-                        closeCollegeDropdown();
-                      })}
+                  <div className="outstanding-college-selection-actions">
+                    <span>Select colleges</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedColleges(collegeOptions.map((college) => college.name))}
                     >
-                      <div className="option-name-row">
-                        <span className="option-name font-semibold">All Colleges</span>
-                        <span className="option-meta-badge">{collegeOptions.length} colleges</span>
-                      </div>
-                      {selectedCollege === "all" && <Check size={16} className="check-mark-icon" />}
-                    </div>
+                      Select all
+                    </button>
+                    <button type="button" onClick={() => setSelectedColleges([])}>
+                      Clear
+                    </button>
+                  </div>
 
+                  <div className="tcv-dropdown-options-list">
                     {filteredCollegeOptions.map((c) => {
                       const isSelected =
-                        selectedCollege.toLowerCase().trim() === c.name.toLowerCase();
-                      const pick = () => {
-                        setSelectedCollege(c.name);
-                        closeCollegeDropdown();
-                      };
+                        isAllCollegesSelected || selectedCollegeKeys.has(c.name.toLowerCase());
                       return (
-                        <div
+                        <label
                           key={c.name}
-                          role="option"
-                          aria-selected={isSelected}
-                          tabIndex={0}
-                          className={`tcv-dropdown-option ${isSelected ? "selected" : ""}`}
-                          onClick={pick}
-                          onKeyDown={onKeyActivate(pick)}
+                          className={`tcv-dropdown-option outstanding-college-checkbox-option ${isSelected ? "selected" : ""}`}
                         >
-                          <div className="option-name-row">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleCollege(c.name)}
+                            className="outstanding-college-checkbox"
+                          />
+                          <span className="option-name-row">
                             <span className="option-name">{c.name}</span>
                             <span className="option-val-tag">
                               {c.invoiceCount} invoice{c.invoiceCount === 1 ? "" : "s"}
                             </span>
-                          </div>
-                          {isSelected && <Check size={16} className="check-mark-icon" />}
-                        </div>
+                          </span>
+                        </label>
                       );
                     })}
 
@@ -808,11 +822,11 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
                 </div>
               )}
 
-              {selectedCollege !== "all" && (
+              {!isAllCollegesSelected && (
                 <button
                   type="button"
                   className="clear-college-filter-btn"
-                  onClick={() => setSelectedCollege("all")}
+                  onClick={() => setSelectedColleges([])}
                   title="Clear college filter"
                 >
                   <X size={14} />
@@ -1118,7 +1132,7 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
                   </th>
                 </tr>
               </thead>
-              <tbody key={`${statusFilter}|${currentPeriod.label}|${selectedCollege}`}>
+              <tbody key={`${statusFilter}|${currentPeriod.label}|${selectedColleges.join(",")}`}>
                 {filteredItems.map((item, idx) => {
                   const amount = getInvoiceAmount(item);
                   const showMouAmount =
