@@ -3,16 +3,16 @@ import type { GoogleSheetCollegeItem, GoogleSheetMOUItem } from "./googleSheetsS
 
 export interface CollegeTimelineRecord {
   id: string;
-  project_code: string;       // Column B in College Training
-  college_name: string;       // Column A in College Training
-  start_date: string;         // Column E in College Training
-  end_date: string;           // Column F in College Training
+  project_code: string;       // Project Data worksheet
+  college_name: string;       // Project Data worksheet
+  start_date: string;         // Project Data worksheet
+  end_date: string;           // Project Data worksheet
   academic_year?: string;
   student_count?: number;
   course_stream?: string;
   domain_of_training?: string;
-  description?: string;       // Column C in College Training
-  assigned_person?: string;   // Column D in College Training
+  description?: string;       // Project Data worksheet
+  assigned_person?: string;   // Project Data worksheet
   notes?: string;
   source?: "sheet1" | "manual" | "project" | "mou_trainee" | "college_training";
   updated_at?: string;
@@ -287,9 +287,7 @@ function addDaysToDate(dateStr: string, days: number): string {
 }
 
 /**
- * Resolves exact training start & end dates for each college from College Training sheet:
- * - Training Start Date: Column E (Start Date)
- * - Training End Date: Column F (End Date)
+ * Resolves training dates mapped from the Project Data worksheet's start and end date headers.
  */
 export function resolveDistinctCollegeDates(record: {
   project_code: string;
@@ -312,23 +310,23 @@ export function resolveDistinctCollegeDates(record: {
     return { start_date: s, end_date: e };
   }
 
-  // 1. EXACT Start Date: from Column E of College Training
+  // 1. Use the start date mapped from Project Data.
   const startDate = normalizeDateStr(record.start_date);
 
   if (!startDate) {
     return { start_date: "", end_date: "" };
   }
 
-  // 2. EXACT End Date: from Column F of College Training
+  // 2. Use the end date mapped from Project Data.
   let endDate = normalizeDateStr(record.end_date) || startDate;
 
   return { start_date: startDate, end_date: endDate };
 }
 
 /**
- * Combines Google Sheet 'College Training' items and local manual override records
+ * Combines Google Sheet 'Project Data' items and local manual override records
  * into a single enriched list sorted by Start Date.
- * Exclusively extracts data from the 'College Training' tab.
+ * The Google Sheet source is the 'Project Data' tab.
  */
 export function getAllEnrichedTimelines(
   googleSheetColleges: GoogleSheetCollegeItem[] = []
@@ -336,13 +334,13 @@ export function getAllEnrichedTimelines(
   const savedTimelines = loadSavedTimelines();
   const map = new Map<string, CollegeTimelineRecord>();
 
-  // 1. Process Google Sheet 'College Training' items exclusively
+  // 1. Process Google Sheet 'Project Data' items
   googleSheetColleges.forEach((sheetItem, idx) => {
     const projCode = (sheetItem.project_code || "").trim();
     const collegeName = (sheetItem.college_name || "").trim();
     if (!projCode && !collegeName) return;
 
-    // Resolve distinct training start & end dates from College Training
+    // Resolve distinct training start & end dates from Project Data
     const resolvedDates = resolveDistinctCollegeDates({
       project_code: projCode,
       college_name: collegeName,

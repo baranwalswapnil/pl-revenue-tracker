@@ -161,7 +161,61 @@ const labelForPeriod = (p: OutstandingPeriod, year: number): string => {
     const q = ALL_QUARTERS.find((x) => x.key === p.quarter);
     return q ? `${q.title} (${q.rangeText}) ${fiscalYearLabel(year)}` : `Quarter ${fiscalYearLabel(year)}`;
   }
+  if (p.type === "multi") {
+    const names = ALL_MONTHS.filter((month) => p.months?.includes(month.num))
+      .map((month) => month.name)
+      .join(", ");
+    return `${names || "No months selected"} (${fiscalYearLabel(year)})`;
+  }
   return `${fiscalYearLabel(year)} (Apr – Mar)`;
+};
+
+const getSelectedMonthNumbers = (period: OutstandingPeriod): number[] => {
+  if (period.type === "all") return ALL_MONTHS.map((month) => month.num);
+  if (period.type === "month") return period.month ? [period.month] : [];
+  if (period.type === "quarter") {
+    return ALL_QUARTERS.find((quarter) => quarter.key === period.quarter)?.months ?? [];
+  }
+  return period.months ?? [];
+};
+
+const createPeriodFromMonths = (months: number[], year: number): OutstandingPeriod => {
+  const selectedMonths = ALL_MONTHS
+    .map((month) => month.num)
+    .filter((month) => months.includes(month));
+
+  if (selectedMonths.length === ALL_MONTHS.length) {
+    return { type: "all", year, label: labelForPeriod({ type: "all", year, label: "" }, year) };
+  }
+
+  if (selectedMonths.length === 1) {
+    const month = ALL_MONTHS.find((item) => item.num === selectedMonths[0])!;
+    return {
+      type: "month",
+      year,
+      month: month.num,
+      label: `${month.name} ${calendarYearForMonth(year, month.num)}`,
+    };
+  }
+
+  const selectedMonthSet = new Set(selectedMonths);
+  const matchingQuarter = ALL_QUARTERS.find(
+    (quarter) =>
+      quarter.months.length === selectedMonths.length &&
+      quarter.months.every((month) => selectedMonthSet.has(month))
+  );
+  if (matchingQuarter) {
+    return {
+      type: "quarter",
+      year,
+      quarter: matchingQuarter.key,
+      label: `${matchingQuarter.title} (${matchingQuarter.rangeText}) ${fiscalYearLabel(year)}`,
+    };
+  }
+
+  const period: OutstandingPeriod = { type: "multi", year, months: selectedMonths, label: "" };
+  period.label = labelForPeriod(period, year);
+  return period;
 };
 
 // Safe CSV cell: always quoted, quotes escaped, formulas neutralised
@@ -194,6 +248,7 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
 
   // Year is derived from the period so the two can never drift apart
   const selectedYear: number = currentPeriod.year || 2026;
+  const selectedPeriodMonths = getSelectedMonthNumbers(currentPeriod);
   const isRefreshing = isLocalRefreshing || isSyncing;
 
   const yearOptions = useMemo(
@@ -473,7 +528,7 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
     }
   };
 
-  // Period switchers (labels all come from the same helper shape)
+  // Period switchers allow month and quarter selections to be combined.
   const handleSelectAllYear = () => {
     setCurrentPeriod({
       type: "all",
@@ -483,29 +538,29 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
   };
 
   const handleSelectQuarter = (q: QuarterMeta) => {
-    setCurrentPeriod({
-      type: "quarter",
-      year: selectedYear,
-      quarter: q.key,
-      label: `${q.title} (${q.rangeText}) ${fiscalYearLabel(selectedYear)}`,
+    setCurrentPeriod((current) => {
+      const currentMonths = current.type === "all" ? [] : getSelectedMonthNumbers(current);
+      const currentMonthSet = new Set(currentMonths);
+      const quarterIsSelected = q.months.every((month) => currentMonthSet.has(month));
+      const nextMonths = quarterIsSelected
+        ? currentMonths.filter((month) => !q.months.includes(month))
+        : [...currentMonths, ...q.months];
+      return createPeriodFromMonths(nextMonths, current.year || selectedYear);
     });
   };
 
   const handleSelectMonth = (m: MonthMeta) => {
-    setCurrentPeriod({
-      type: "month",
-      year: selectedYear,
-      month: m.num,
-      label: `${m.name} ${calendarYearForMonth(selectedYear, m.num)}`,
+    setCurrentPeriod((current) => {
+      const currentMonths = current.type === "all" ? [] : getSelectedMonthNumbers(current);
+      const nextMonths = currentMonths.includes(m.num)
+        ? currentMonths.filter((month) => month !== m.num)
+        : [...currentMonths, m.num];
+      return createPeriodFromMonths(nextMonths, current.year || selectedYear);
     });
   };
 
   const handleYearChange = (year: number) => {
-    setCurrentPeriod((prev) => ({
-      ...prev,
-      year,
-      label: labelForPeriod(prev, year),
-    }));
+    setCurrentPeriod((prev) => createPeriodFromMonths(getSelectedMonthNumbers(prev), year));
   };
 
   // Export to Excel (.xlsx format with formatted column widths)
@@ -848,11 +903,13 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
             <div className="switcher-group-label">
               <Layers size={14} />
               <span>Period Reports:</span>
+              <span className="switcher-selection-hint">Select multiple</span>
             </div>
             <div className="quarter-tabs-row">
               <button
                 type="button"
                 className={`quarter-tab-pill all-pill ${currentPeriod.type === "all" ? "active" : ""}`}
+                aria-pressed={currentPeriod.type === "all"}
                 onClick={handleSelectAllYear}
               >
                 <span className="q-pill-code">All Months</span>
@@ -861,12 +918,14 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
 
               {ALL_QUARTERS.map((q) => {
                 const isActive =
-                  currentPeriod.type === "quarter" && currentPeriod.quarter === q.key;
+                  currentPeriod.type !== "all" &&
+                  q.months.every((month) => selectedPeriodMonths.includes(month));
                 return (
                   <button
                     key={q.key}
                     type="button"
                     className={`quarter-tab-pill ${isActive ? "active" : ""}`}
+                    aria-pressed={isActive}
                     onClick={() => handleSelectQuarter(q)}
                   >
                     <span className="q-pill-code">{q.key}</span>
@@ -885,12 +944,14 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
             </div>
             <div className="month-tabs-row">
               {ALL_MONTHS.map((m) => {
-                const isActive = currentPeriod.type === "month" && currentPeriod.month === m.num;
+                const isActive =
+                  currentPeriod.type !== "all" && selectedPeriodMonths.includes(m.num);
                 return (
                   <button
                     key={m.num}
                     type="button"
                     className={`month-tab-pill ${isActive ? "active" : ""}`}
+                    aria-pressed={isActive}
                     onClick={() => handleSelectMonth(m)}
                   >
                     <span className="m-pill-short">{m.short}</span>

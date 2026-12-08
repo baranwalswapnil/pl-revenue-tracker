@@ -4155,6 +4155,12 @@ a {
   min-width: 140px;
 }
 
+.switcher-selection-hint {
+  font-size: 10px;
+  font-weight: 500;
+  color: #64748b;
+}
+
 .quarter-tabs-row {
   display: flex;
   gap: 8px;

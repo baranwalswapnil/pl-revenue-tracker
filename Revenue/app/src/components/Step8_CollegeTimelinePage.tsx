@@ -56,8 +56,6 @@ export interface CategorizedTimelineItem extends EnrichedTimelineItem {
 
 interface Step8CollegeTimelinePageProps {
   projects?: Project[];
-  // Kept for backward compatibility with the parent. The timeline now reads
-  // the "Project Data" worksheet itself and ignores this prop.
   collegeTrainingItems?: GoogleSheetCollegeItem[];
   mouItems?: GoogleSheetMOUItem[];
   onBackToDashboard: () => void;
@@ -71,6 +69,7 @@ interface Step8CollegeTimelinePageProps {
 }
 
 export const Step8_CollegeTimelinePage: React.FC<Step8CollegeTimelinePageProps> = ({
+  collegeTrainingItems,
   onBackToDashboard,
   onOpenGoogleSheetSync,
   onSaveCollegeTimeline,
@@ -82,8 +81,14 @@ export const Step8_CollegeTimelinePage: React.FC<Step8CollegeTimelinePageProps> 
 
   // Data source: "Project Data" worksheet (cached locally, refreshed live on mount)
   const [localSheetColleges, setLocalSheetColleges] = useState<GoogleSheetCollegeItem[]>(() =>
-    loadCachedProjectDataItems()
+    collegeTrainingItems?.length ? collegeTrainingItems : loadCachedProjectDataItems()
   );
+
+  useEffect(() => {
+    if (collegeTrainingItems?.length) {
+      setLocalSheetColleges(collegeTrainingItems);
+    }
+  }, [collegeTrainingItems]);
 
   const handleManualSync = async () => {
     setIsSyncing(true);

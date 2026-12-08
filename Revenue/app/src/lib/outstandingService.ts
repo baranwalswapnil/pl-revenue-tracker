@@ -1,7 +1,7 @@
 import type { Project, InvoiceMilestone } from "./models";
 import { generateMilestoneInvoices } from "./mockData";
 
-export type PeriodType = "all" | "month" | "quarter";
+export type PeriodType = "all" | "month" | "quarter" | "multi";
 
 export interface OutstandingPeriod {
   type: PeriodType;
@@ -12,6 +12,7 @@ export interface OutstandingPeriod {
   year: number;
   month?: number; // 1 to 12 (calendar month number)
   quarter?: "Q1" | "Q2" | "Q3" | "Q4"; // Q1=Apr-Jun, Q2=Jul-Sep, Q3=Oct-Dec, Q4=Jan-Mar
+  months?: number[];
   label: string;
 }
 
@@ -232,6 +233,10 @@ export function isDateInPeriod(dateStr: string | undefined, period: OutstandingP
     if (qMeta) {
       return qMeta.months.includes(parts.month);
     }
+  }
+
+  if (period.type === "multi") {
+    return period.months?.includes(parts.month) ?? false;
   }
 
   return true;
