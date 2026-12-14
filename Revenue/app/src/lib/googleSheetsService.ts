@@ -587,8 +587,11 @@ export function mapInvoiceTrackerRowsToItems(rows: string[][]): GoogleSheetInvoi
 
     if (!projectCode && !collegeName) continue;
 
-    const invoiceNo = normalizeInvoiceSequence(colInvoiceNo !== -1 ? row[colInvoiceNo] : "", r);
-    const paymentTerm = (row[3] || (colPayType !== -1 ? row[colPayType] : "") || "").trim();
+    // User specification: Invoice Number is in Column C (idx 2),
+    // Payment Term is in Column H (idx 7), and these values take priority
+    // over header-based mappings.
+    const invoiceNo = normalizeInvoiceSequence(row[2] || (colInvoiceNo !== -1 ? row[colInvoiceNo] : ""), r);
+    const paymentTerm = (row[7] || (colPayType !== -1 ? row[colPayType] : "") || "").trim();
     const payType = normalizePaymentType(paymentTerm);
     const studentCount = parseCleanNumber(colStudents !== -1 ? row[colStudents] : "", 0);
     const costPerStudent = parseCleanNumber(colCostPerStudent !== -1 ? row[colCostPerStudent] : "", 0);
@@ -608,11 +611,15 @@ export function mapInvoiceTrackerRowsToItems(rows: string[][]): GoogleSheetInvoi
       totalContractValue = studentCount * costPerStudent;
     }
 
-    // User specification: Date is in Column K (idx 10), Status is in Column N (idx 13)
+    // User specification: Date is in Column K (idx 10), Status is in Column N (idx 13),
+    // and Invoice Code is in Column P (idx 15).
     const rawDateRaised = (row[10] || (colDateRaised !== -1 ? row[colDateRaised] : "") || "").trim();
     const dateRaised = normalizeDate(rawDateRaised);
 
-    const invoiceCode = (colInvoiceCode !== -1 ? (row[colInvoiceCode] || "").trim() : "") || `INV-${String(invoiceNo).padStart(2, "0")}`;
+    const invoiceCode =
+      (row[15] || "").trim() ||
+      (colInvoiceCode !== -1 ? (row[colInvoiceCode] || "").trim() : "") ||
+      `INV-${String(invoiceNo).padStart(2, "0")}`;
     const invoiceType = colInvoiceType !== -1 ? (row[colInvoiceType] || "").trim() : "";
     const rawStatus = (row[13] || (colStatus !== -1 ? row[colStatus] : "") || "").trim();
     const status = rawStatus;

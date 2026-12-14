@@ -79,7 +79,7 @@ export const Step8_CollegeTimelinePage: React.FC<Step8CollegeTimelinePageProps> 
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatusMsg, setSyncStatusMsg] = useState<string | null>(null);
 
-  // Data source: "Project Data" worksheet (cached locally, refreshed live on mount)
+  // Data source: "Timeline" tab in the configured Business Data workbook
   const [localSheetColleges, setLocalSheetColleges] = useState<GoogleSheetCollegeItem[]>(() =>
     collegeTrainingItems?.length ? collegeTrainingItems : loadCachedProjectDataItems()
   );
@@ -92,25 +92,25 @@ export const Step8_CollegeTimelinePage: React.FC<Step8CollegeTimelinePageProps> 
 
   const handleManualSync = async () => {
     setIsSyncing(true);
-    setSyncStatusMsg("Fetching latest Project Data sheet...");
+    setSyncStatusMsg("Fetching latest Timeline tab...");
     try {
       const items = await fetchProjectDataItems();
       if (items && items.length > 0) {
         setLocalSheetColleges(items);
         saveCachedProjectDataItems(items);
-        setSyncStatusMsg(`Successfully synced ${items.length} records from Project Data tab!`);
+        setSyncStatusMsg(`Successfully synced ${items.length} records from Timeline tab!`);
       } else {
-        setSyncStatusMsg("Project Data tab returned no rows.");
+        setSyncStatusMsg("Timeline tab returned no rows.");
       }
     } catch (err: any) {
-      setSyncStatusMsg(err.message || "Failed to sync Project Data");
+      setSyncStatusMsg(err.message || "Failed to sync Timeline tab");
     } finally {
       setIsSyncing(false);
       setTimeout(() => setSyncStatusMsg(null), 5000);
     }
   };
 
-  // Auto-sync Project Data live on mount to ensure fresh Gantt chart data
+  // Auto-sync Timeline live on mount to ensure fresh Gantt chart data
   useEffect(() => {
     fetchProjectDataItems()
       .then((items) => {
@@ -120,7 +120,7 @@ export const Step8_CollegeTimelinePage: React.FC<Step8CollegeTimelinePageProps> 
         }
       })
       .catch((err) => {
-        console.warn("Could not background-sync Project Data:", err);
+        console.warn("Could not background-sync Timeline:", err);
       });
   }, []);
 
@@ -203,7 +203,7 @@ export const Step8_CollegeTimelinePage: React.FC<Step8CollegeTimelinePageProps> 
     };
   }, []);
 
-  // Compute all enriched college timeline records exclusively from the 'Project Data' tab
+  // Compute all enriched college timeline records from the configured Timeline tab
   const allTimelines = useMemo(() => {
     return getAllEnrichedTimelines(localSheetColleges);
   }, [localSheetColleges, refreshKey]);
@@ -1078,7 +1078,7 @@ export const Step8_CollegeTimelinePage: React.FC<Step8CollegeTimelinePageProps> 
     }
   };
 
-  // List of unique colleges from 'Project Data' for auto-complete
+  // List of unique colleges from Timeline for auto-complete
   const collegeTrainingOptions = useMemo(() => {
     const list: {
       name: string;
@@ -1168,7 +1168,7 @@ export const Step8_CollegeTimelinePage: React.FC<Step8CollegeTimelinePageProps> 
               className="timeline-sync-btn"
               onClick={handleManualSync}
               disabled={isSyncing}
-              title="Sync latest dates directly from the Project Data sheet tab"
+              title="Sync latest dates directly from the Timeline tab"
             >
               <RefreshCw size={15} style={{ animation: isSyncing ? "spin 1s linear infinite" : "none" }} />
               <span>{isSyncing ? "Syncing..." : "Sync Sheet"}</span>
@@ -1883,10 +1883,10 @@ export const Step8_CollegeTimelinePage: React.FC<Step8CollegeTimelinePageProps> 
                                   </span>
                                   <span className="incomplete-missing-desc">
                                     {!item.start_date && !item.end_date
-                                      ? "(Dates not set in Project Data sheet)"
+                                      ? "(Dates not set in Timeline tab)"
                                       : !item.start_date
-                                      ? "(Start Date missing in Project Data sheet)"
-                                      : "(End Date missing in Project Data sheet)"}
+                                      ? "(Start Date missing in Timeline tab)"
+                                      : "(End Date missing in Timeline tab)"}
                                   </span>
                                   <button
                                     type="button"

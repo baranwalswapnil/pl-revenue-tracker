@@ -1,12 +1,16 @@
 // src/lib/projectDataService.ts
-// Reads the "Project Data" worksheet and maps rows to GoogleSheetCollegeItem,
+// Reads the Timeline worksheet/tab from the configured Business Data workbook
+// and maps rows to GoogleSheetCollegeItem,
 // so getAllEnrichedTimelines() and the rest of the timeline keep working unchanged.
 
 import type { GoogleSheetCollegeItem } from "./googleSheetsService";
-import { DEFAULT_COLLEGE_TRAINING_ITEMS } from "./googleSheetsService";
+import {
+  DEFAULT_COLLEGE_TRAINING_ITEMS,
+  loadSavedSheetConfig,
+} from "./googleSheetsService";
 
 export const PROJECT_DATA_SHEET_ID = "1qL-nrVhNlQaD-zeHY7nY3nF2sfgpPKb0";
-export const PROJECT_DATA_TAB_NAME = "Project Data";
+export const PROJECT_DATA_TAB_NAME = "Timeline";
 export const PROJECT_DATA_GID = "1809774664";
 
 const CACHE_KEY = "project_data_timeline_cache_v1";
@@ -215,15 +219,20 @@ export function parseSheetDate(value: string | undefined): string {
 /* ------------------------------------------------------------------ */
 
 export async function fetchProjectDataItems(sheetUrlOrId?: string): Promise<GoogleSheetCollegeItem[]> {
-  const sheetId = sheetUrlOrId
-    ? sheetUrlOrId.includes("/d/")
-      ? sheetUrlOrId.split("/d/")[1].split("/")[0]
-      : sheetUrlOrId
-    : PROJECT_DATA_SHEET_ID;
+  const configured = loadSavedSheetConfig();
+  const source = sheetUrlOrId || configured.sheetUrl || PROJECT_DATA_SHEET_ID;
+  const sheetId = source.includes("/d/")
+    ? source.split("/d/")[1].split("/")[0]
+    : source;
 
   const base = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv`;
   const urls = [
-    `${base}&sheet=${encodeURIComponent(PROJECT_DATA_TAB_NAME)}`,
+    `${base}&sheet=${encodeURIComponent("Timeline")}`,
+    `${base}&sheet=${encodeURIComponent("Project Timeline")}`,
+    `${base}&sheet=${encodeURIComponent("Project Data")}`,
+    ...(configured.sheetName
+      ? [`${base}&sheet=${encodeURIComponent(configured.sheetName)}`]
+      : []),
     `${base}&gid=${PROJECT_DATA_GID}`,
     `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${PROJECT_DATA_GID}`,
   ];
@@ -252,7 +261,7 @@ export async function fetchProjectDataItems(sheetUrlOrId?: string): Promise<Goog
 
   if (!csv) {
     console.warn(
-      `Could not read 'Project Data' tab (${lastErr}). Falling back to cached / default items.`
+      `Could not read 'Timeline' tab from the Business Data workbook (${lastErr}). Falling back to cached / default items.`
     );
     const cached = loadCachedProjectDataItems();
     if (cached && cached.length > 0) return cached;

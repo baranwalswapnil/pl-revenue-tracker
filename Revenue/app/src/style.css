@@ -4784,6 +4784,7 @@ a {
   border: 1px solid #e2e8f0;
 }
 
+.milestone-invoice-code-pill,
 .milestone-remarks-pill {
   display: inline-block;
   font-size: 11px;

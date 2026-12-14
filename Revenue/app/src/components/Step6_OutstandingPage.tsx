@@ -79,59 +79,6 @@ const getInvoiceAmount = (i: EnrichedInvoiceItem): number | undefined | null =>
 const getInvoiceAmountNum = (i: EnrichedInvoiceItem): number =>
   getInvoiceAmount(i) || 0;
 
-const formatPaymentTermForExport = (item: EnrichedInvoiceItem): string => {
-  const paymentTerm = (item.paymentTerm || "").trim();
-
-  if (/\bEMI\b/i.test(paymentTerm)) {
-    const emiRemark = (item.remarks || "").match(
-      /\b(\d{1,2})(?:st|nd|rd|th)?[\s,-]+(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b/i
-    );
-    if (emiRemark) {
-      const emiNumber = Number(emiRemark[1]);
-      const suffix =
-        emiNumber % 100 >= 11 && emiNumber % 100 <= 13
-          ? "th"
-          : emiNumber % 10 === 1
-          ? "st"
-          : emiNumber % 10 === 2
-          ? "nd"
-          : emiNumber % 10 === 3
-          ? "rd"
-          : "th";
-      const months: Record<string, string> = {
-        jan: "January",
-        feb: "February",
-        mar: "March",
-        apr: "April",
-        may: "May",
-        jun: "June",
-        jul: "July",
-        aug: "August",
-        sep: "September",
-        sept: "September",
-        oct: "October",
-        nov: "November",
-        dec: "December",
-      };
-      const month = months[emiRemark[2].slice(0, 3).toLowerCase()];
-      return `${emiNumber}${suffix} EMI, ${month}`;
-    }
-    return paymentTerm;
-  }
-
-  if (/^(?:AT|AP)$/i.test(paymentTerm)) {
-    if (item.invoiceNumber === 1) return "50% advance";
-    if (item.invoiceNumber === 2) return "50% after training";
-    return paymentTerm;
-  }
-
-  if (item.percentage !== undefined && item.percentage !== null) {
-    return `${Number(item.percentage.toFixed(2))}% received`;
-  }
-
-  return paymentTerm;
-};
-
 const isPrinted = (printed: unknown): boolean => {
   if (typeof printed === "string") {
     const v = printed.trim().toLowerCase();
@@ -435,7 +382,6 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
         (i.academicYear || "").toLowerCase().includes(term) ||
         (!!i.gaInvoiceCode && i.gaInvoiceCode.toLowerCase().includes(term)) ||
         (!!i.invoiceType && i.invoiceType.toLowerCase().includes(term)) ||
-        (!!i.remarks && i.remarks.toLowerCase().includes(term)) ||
         (!!i.tdsStatus && i.tdsStatus.toLowerCase().includes(term)) ||
         (!!i.status && String(i.status).toLowerCase().includes(term))
       );
@@ -570,8 +516,10 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
       "#",
       "Project Code",
       "College Name",
+      "Invoice Number",
       "Payment Terms",
       "Invoice Code",
+      "Date Raised",
       "Invoice Amount Raised (INR)",
     ];
 
@@ -579,8 +527,10 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
       index + 1,
       item.projectCode || "",
       item.collegeName || "",
-      formatPaymentTermForExport(item),
+      item.invoiceNumber || "",
+      item.paymentTerm || "",
       item.invoiceCode || "",
+      item.dateRaised ? formatDate(item.dateRaised) : "",
       getInvoiceAmountNum(item),
     ]);
 
@@ -592,15 +542,17 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
     const ws = XLSX.utils.aoa_to_sheet([
       headers,
       ...rows,
-      ["", "", "", "", "Total", totalRaised],
+      ["", "", "", "", "", "", "Total", totalRaised],
     ]);
 
     ws["!cols"] = [
       { wch: 6 },
       { wch: 30 },
       { wch: 42 },
+      { wch: 16 },
       { wch: 48 },
       { wch: 20 },
+      { wch: 18 },
       { wch: 25 },
     ];
     ws["!rows"] = Array.from({ length: totalRow }, () => ({ hpt: 20 }));
@@ -630,7 +582,7 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
       }
     }
 
-    for (const address of ["E" + totalRow, "F" + totalRow]) {
+    for (const address of ["G" + totalRow, "H" + totalRow]) {
       ws[address].s = {
         fill: { patternType: "solid", fgColor: { rgb: "8DB4E2" } },
         font: { bold: true },
@@ -1187,7 +1139,8 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
                 <tr>
                   <th style={{ width: "45px" }}>#</th>
                   <th>College Name & Project Code</th>
-                  <th>Remarks</th>
+                  <th>Invoice Number</th>
+                  <th>Invoice Code</th>
                   <th>Percentage</th>
                   <th>Payment Term</th>
                   <th className="text-right">Invoice Amount (₹)</th>
@@ -1232,13 +1185,20 @@ export const Step6_OutstandingPage: React.FC<Step6OutstandingPageProps> = ({
                           </span>
                         </div>
                       </td>
+                      <td className="text-center font-mono">
+                        {item.invoiceNumber ? (
+                          item.invoiceNumber
+                        ) : (
+                          <span className="missing-data-text">Missing data</span>
+                        )}
+                      </td>
                       <td>
-                        {item.remarks ? (
-                          <span className="milestone-remarks-pill" title={item.remarks}>
-                            {item.remarks}
+                        {item.invoiceCode ? (
+                          <span className="milestone-invoice-code-pill" title={item.invoiceCode}>
+                            {item.invoiceCode}
                           </span>
                         ) : (
-                          <span className="missing-data-text">No remarks</span>
+                          <span className="missing-data-text">No invoice code</span>
                         )}
                       </td>
                       <td>

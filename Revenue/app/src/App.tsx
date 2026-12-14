@@ -126,7 +126,7 @@ export function App() {
   const [mouItems, setMouItems] = useState<GoogleSheetMOUItem[]>(() =>
     loadCachedMOUItems()
   );
-  // Timeline data now comes from the "Project Data" worksheet
+  // Timeline data comes from the "Timeline" tab in the configured Business Data workbook
   const [collegeTrainingItems, setCollegeTrainingItems] = useState<GoogleSheetCollegeItem[]>(() =>
     loadCachedProjectDataItems()
   );
@@ -174,7 +174,7 @@ export function App() {
           // Tab might not exist or network error, ignore gracefully
         }
 
-        // (Timeline data is synced separately from the 'Project Data' worksheet below)
+        // (Timeline data is synced separately from the 'Timeline' tab below)
 
         // Auto-merge latest sheet figures & Invoice Tracker milestones into registered projects
         setProjects((prev) => {
@@ -238,13 +238,14 @@ export function App() {
     };
   }, []);
 
-  // Independent background sync for the 'Project Data' worksheet (Step 8 timeline)
+  // Independent background sync for the 'Timeline' tab (Step 8 timeline)
   useEffect(() => {
     let cancelled = false;
 
     const syncProjectData = async () => {
       try {
-        const data = await fetchProjectDataItems();
+        const config = loadSavedSheetConfig();
+        const data = await fetchProjectDataItems(config.sheetUrl);
         if (!cancelled && data && data.length > 0) {
           setCollegeTrainingItems(data);
           saveCachedProjectDataItems(data);
@@ -656,7 +657,7 @@ export function App() {
     }
   };
 
-  // Timeline count & handlers (computed from the 'Project Data' worksheet)
+  // Timeline count & handlers (computed from the 'Timeline' tab)
   const activeTimelineCount = useMemo(() => {
     const list = getAllEnrichedTimelines(collegeTrainingItems);
     return list.filter((item) => item.status === "Active" || item.status === "Upcoming").length;

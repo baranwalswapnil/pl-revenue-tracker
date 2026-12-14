@@ -3,16 +3,16 @@ import type { GoogleSheetCollegeItem, GoogleSheetMOUItem } from "./googleSheetsS
 
 export interface CollegeTimelineRecord {
   id: string;
-  project_code: string;       // Project Data worksheet
-  college_name: string;       // Project Data worksheet
-  start_date: string;         // Project Data worksheet
-  end_date: string;           // Project Data worksheet
+  project_code: string;       // Timeline tab
+  college_name: string;       // Timeline tab
+  start_date: string;         // Timeline tab
+  end_date: string;           // Timeline tab
   academic_year?: string;
   student_count?: number;
   course_stream?: string;
   domain_of_training?: string;
-  description?: string;       // Project Data worksheet
-  assigned_person?: string;   // Project Data worksheet
+  description?: string;       // Timeline tab
+  assigned_person?: string;   // Timeline tab
   notes?: string;
   source?: "sheet1" | "manual" | "project" | "mou_trainee" | "college_training";
   updated_at?: string;
