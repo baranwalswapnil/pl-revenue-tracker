@@ -612,12 +612,12 @@ export function mapInvoiceTrackerRowsToItems(rows: string[][]): GoogleSheetInvoi
     }
 
     // User specification: Date is in Column K (idx 10), Status is in Column N (idx 13),
-    // and Invoice Code is in Column P (idx 15).
+    // and Invoice Code is in Column L (idx 11).
     const rawDateRaised = (row[10] || (colDateRaised !== -1 ? row[colDateRaised] : "") || "").trim();
     const dateRaised = normalizeDate(rawDateRaised);
 
     const invoiceCode =
-      (row[15] || "").trim() ||
+      (row[11] || "").trim() ||
       (colInvoiceCode !== -1 ? (row[colInvoiceCode] || "").trim() : "") ||
       `INV-${String(invoiceNo).padStart(2, "0")}`;
     const invoiceType = colInvoiceType !== -1 ? (row[colInvoiceType] || "").trim() : "";
